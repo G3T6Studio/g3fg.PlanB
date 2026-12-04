@@ -28,7 +28,16 @@ inline ScalingError CheckHdrComponentSourcePrerequisites(
 		constexpr const wchar_t* required[] = { L"nvngxruntime.dll", L"NVCVImage.dll",
 			L"NVVideoEffects.dll", L"nvngx_truehdr.dll", L"nvVFXTrueHDR.dll" };
 #else
-		constexpr const wchar_t* required[] = { L"Magpie.RtxVideo.dll", L"nvngx_truehdr.dll" };
+#if defined(_M_AMD64) || defined(_M_X64)
+		constexpr const wchar_t* rtxVideoDll = L"g3t6_c94046431.dll";
+#elif defined(_M_IX86)
+		constexpr const wchar_t* rtxVideoDll = L"g3t6_c94046430.dll";
+#elif defined(_M_ARM64)
+		constexpr const wchar_t* rtxVideoDll = L"g3t6_c94046433.dll";
+#else
+		constexpr const wchar_t* rtxVideoDll = L"g3t6_c9404643.dll";
+#endif
+		constexpr const wchar_t* required[] = { rtxVideoDll, L"nvngx_truehdr.dll" };
 #endif
 		for (const auto* component : required) {
 			if (Win32Helper::FileExists((directory / component).c_str())) continue;
