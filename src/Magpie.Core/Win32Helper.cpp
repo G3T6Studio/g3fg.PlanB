@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "CommonSharedConstants.h"
 #include "FrameTrace.h"
 #include "Win32Helper.h"
 #include "NvidiaForegroundCompatibility.h"
@@ -580,6 +581,50 @@ bool Win32Helper::IsWindowHung(HWND hWnd) noexcept {
 
 static std::atomic<Win32Helper::EmbeddedFileReadCallback> s_embeddedFileReadCallback{ nullptr };
 static std::atomic<Win32Helper::EmbeddedFileFreeCallback> s_embeddedFileFreeCallback{ nullptr };
+static wil::srwlock s_customDirsLock;
+static std::wstring s_cacheDir;
+static std::wstring s_screenshotsDir;
+
+static std::wstring NormalizeCustomDirectory(std::wstring_view path) noexcept {
+	std::wstring normalized(path);
+	for (wchar_t& ch : normalized) {
+		if (ch == L'/') {
+			ch = L'\\';
+		}
+	}
+	while (normalized.size() > 1 && normalized.back() == L'\\') {
+		if (normalized.size() == 3 && normalized[1] == L':') {
+			break;
+		}
+		normalized.pop_back();
+	}
+	return normalized;
+}
+
+void Win32Helper::SetCacheDir(std::wstring_view path) noexcept {
+	std::wstring normalized = NormalizeCustomDirectory(path);
+	auto lock = s_customDirsLock.lock_exclusive();
+	s_cacheDir = std::move(normalized);
+}
+
+std::wstring Win32Helper::GetCacheDir() noexcept {
+	auto lock = s_customDirsLock.lock_shared();
+	if (!s_cacheDir.empty()) {
+		return s_cacheDir;
+	}
+	return CommonSharedConstants::CACHE_DIR;
+}
+
+void Win32Helper::SetScreenshotsDir(std::wstring_view path) noexcept {
+	std::wstring normalized = NormalizeCustomDirectory(path);
+	auto lock = s_customDirsLock.lock_exclusive();
+	s_screenshotsDir = std::move(normalized);
+}
+
+std::wstring Win32Helper::GetScreenshotsDir() noexcept {
+	auto lock = s_customDirsLock.lock_shared();
+	return s_screenshotsDir;
+}
 
 void Win32Helper::SetEmbeddedFileReader(
 	EmbeddedFileReadCallback readCallback,

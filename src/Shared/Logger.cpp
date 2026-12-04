@@ -21,6 +21,8 @@ void Logger::_CaptureSystemError(uint32_t error) noexcept {
 
 bool Logger::Initialize(spdlog::level::level_enum logLevel, std::wstring logFileName, int logArchiveAboveSize, int logMaxArchiveFiles) noexcept {
 	try {
+		_logCallback.store(nullptr, std::memory_order_release);
+		_logLevel.store(logLevel, std::memory_order_release);
 		_logger = spdlog::rotating_logger_mt(".", std::move(logFileName), logArchiveAboveSize, logMaxArchiveFiles);
 		_logger->set_level(logLevel);
 		_logger->set_pattern("%Y-%m-%d %H:%M:%S.%e|%l|%s:%#|%!|%v");
@@ -37,16 +39,32 @@ bool Logger::Initialize(spdlog::level::level_enum logLevel, std::wstring logFile
 	return true;
 }
 
-void Logger::SetLevel(spdlog::level::level_enum logLevel) noexcept {
-	assert(_logger);
+bool Logger::Initialize(spdlog::level::level_enum logLevel, LogCallback callback) noexcept {
+	_logLevel.store(logLevel, std::memory_order_release);
+	_logCallback.store(callback, std::memory_order_release);
+	return callback != nullptr;
+}
 
-	_logger->flush();
-	_logger->set_level(logLevel);
+void Logger::SetCallback(LogCallback callback) noexcept {
+	_logCallback.store(callback, std::memory_order_release);
+}
+
+void Logger::SetLevel(spdlog::level::level_enum logLevel) noexcept {
+	assert(_logger || _logCallback.load(std::memory_order_acquire));
+
+	_logLevel.store(logLevel, std::memory_order_release);
+	if (_logger) {
+		_logger->flush();
+		_logger->set_level(logLevel);
+	}
 
 	static const char* LOG_LEVELS[7] = {
 		"TRACE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL", "OFF"
 	};
-	Info(fmt::format("当前日志级别: {}", LOG_LEVELS[logLevel]));
+	const int levelIdx = static_cast<int>(logLevel);
+	if (levelIdx >= 0 && levelIdx < 7) {
+		Info(fmt::format("当前日志级别: {}", LOG_LEVELS[levelIdx]));
+	}
 }
 
 void Logger::_Log(spdlog::level::level_enum logLevel, std::string_view msg, const SourceLocation& location) noexcept {
@@ -72,6 +90,21 @@ void Logger::_Log(spdlog::level::level_enum logLevel, std::string_view msg, cons
 		} else {
 			OutputDebugString(StrHelper::Concat(L"[LOG] ", StrHelper::UTF8ToUTF16(msg), L"\n").c_str());
 		}
+	}
+
+	if (const LogCallback callback = _logCallback.load(std::memory_order_acquire)) {
+		const spdlog::level::level_enum minLevel = _logLevel.load(std::memory_order_acquire);
+		if (minLevel != spdlog::level::off && logLevel >= minLevel) {
+			callback(
+				static_cast<int32_t>(logLevel),
+				location.FileName(),
+				static_cast<int32_t>(location.Line()),
+				location.FunctionName(),
+				msg.data(),
+				static_cast<uint32_t>(msg.size())
+			);
+		}
+		return;
 	}
 
 	if (_logger) {

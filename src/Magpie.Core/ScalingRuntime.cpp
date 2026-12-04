@@ -59,6 +59,11 @@ ScalingRuntime::~ScalingRuntime() {
 }
 
 bool ScalingRuntime::Start(HWND hwndSrc, ScalingOptions&& options, bool force) {
+	if (options.screenshotsDir.empty()) {
+		if (std::wstring defaultScreenshotsDir = Win32Helper::GetScreenshotsDir(); !defaultScreenshotsDir.empty()) {
+			options.screenshotsDir = std::move(defaultScreenshotsDir);
+		}
+	}
 	assert(!options.screenshotsDir.empty() && options.showToast && options.showError && options.save);
 	if (_quitting.load(std::memory_order_acquire)) return false;
 	const winrt::DispatcherQueue& dispatcher = _Dispatcher();

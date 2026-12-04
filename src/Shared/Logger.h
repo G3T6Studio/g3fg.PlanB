@@ -8,6 +8,8 @@
 #pragma clang diagnostic pop
 #endif
 #include <fmt/printf.h>
+#include <atomic>
+#include <cstdint>
 
 // std::source_location 中的函数名包含整个签名过于冗长，我们只需记录函数名，
 // 因此创建自己的 SourceLocation
@@ -69,7 +71,19 @@ public:
 		return instance;
 	}
 
+	using LogCallback = void(__cdecl*)(
+		int32_t level,
+		const char* fileUtf8,
+		int32_t line,
+		const char* functionUtf8,
+		const char* messageUtf8,
+		uint32_t messageLength);
+
 	bool Initialize(spdlog::level::level_enum logLevel, std::wstring logFileName, int logArchiveAboveSize, int logMaxArchiveFiles) noexcept;
+
+	bool Initialize(spdlog::level::level_enum logLevel, LogCallback callback) noexcept;
+
+	void SetCallback(LogCallback callback) noexcept;
 
 	void SetLevel(spdlog::level::level_enum logLevel) noexcept;
 
@@ -163,4 +177,6 @@ private:
 	void _Log(spdlog::level::level_enum logLevel, std::string_view msg, const SourceLocation& location) noexcept;
 
 	std::shared_ptr<spdlog::logger> _logger;
+	std::atomic<LogCallback> _logCallback{ nullptr };
+	std::atomic<spdlog::level::level_enum> _logLevel{ spdlog::level::info };
 };

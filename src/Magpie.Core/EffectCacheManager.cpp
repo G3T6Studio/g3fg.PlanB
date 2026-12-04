@@ -98,7 +98,7 @@ static std::wstring GetLinearEffectName(std::wstring_view effectName) {
 static std::wstring GetCacheFileName(std::wstring_view linearEffectName, uint32_t flags, uint64_t hash) {
 	assert(flags <= 0xFFFF);
 	// 缓存文件的命名: {效果名}_{标志位(4)}_{哈希(16)）}
-	return fmt::format(L"{}\\{}_{:04x}_{:016x}", CommonSharedConstants::CACHE_DIR, linearEffectName, flags, hash);
+	return fmt::format(L"{}\\{}_{:04x}_{:016x}", Win32Helper::GetCacheDir(), linearEffectName, flags, hash);
 }
 
 void EffectCacheManager::_AddToMemCache(const std::wstring& cacheFileName, std::string& key, const EffectDesc& desc) {
@@ -232,16 +232,12 @@ void EffectCacheManager::Save(
 		return;
 	}
 
-	if (!CreateDirectory(CommonSharedConstants::CACHE_DIR, nullptr)) {
-		if (GetLastError() != ERROR_ALREADY_EXISTS) {
-			Logger::Get().Win32Error("创建 cache 文件夹失败");
-			return;
-		}
-
+	const std::wstring cacheDir = Win32Helper::GetCacheDir();
+	if (Win32Helper::DirExists(cacheDir.c_str())) {
 		// 清理缓存
 		WIN32_FIND_DATA findData{};
 		wil::unique_hfind hFind(FindFirstFileEx(
-			StrHelper::Concat(CommonSharedConstants::CACHE_DIR, L"\\*").c_str(),
+			StrHelper::Concat(cacheDir, L"\\*").c_str(),
 			FindExInfoBasic, &findData, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH));
 		if (hFind) {
 			do {
@@ -289,7 +285,7 @@ void EffectCacheManager::Save(
 				}
 
 				if (!DeleteFile(StrHelper::Concat(
-					CommonSharedConstants::CACHE_DIR, L"\\", findData.cFileName).c_str()))
+					cacheDir, L"\\", findData.cFileName).c_str()))
 				{
 					Logger::Get().Win32Error(StrHelper::Concat("删除缓存文件 ",
 						StrHelper::UTF16ToUTF8(findData.cFileName), " 失败"));
@@ -298,6 +294,9 @@ void EffectCacheManager::Save(
 		} else {
 			Logger::Get().Win32Error("查找缓存文件失败");
 		}
+	} else if (!Win32Helper::CreateDir(cacheDir, true)) {
+		Logger::Get().Win32Error("创建 cache 文件夹失败");
+		return;
 	}
 
 	std::wstring cacheFileName = GetCacheFileName(linearEffectName, flags, hash);

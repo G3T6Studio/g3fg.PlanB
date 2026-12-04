@@ -142,7 +142,7 @@ namespace Magpie {
 static constexpr uint32_t FONTS_CACHE_VERSION = 15;
 
 static std::wstring GetCacheFileName(const std::wstring_view& language, uint32_t dpi) noexcept {
-	return fmt::format(L"{}\\fonts_{}_{}", CommonSharedConstants::CACHE_DIR, language, dpi);
+	return fmt::format(L"{}\\fonts_{}_{}", Win32Helper::GetCacheDir(), language, dpi);
 }
 
 void ImGuiFontsCacheManager::Save(std::wstring_view language, uint32_t dpi, const ImFontAtlas& fontAltas) noexcept {
@@ -160,8 +160,8 @@ void ImGuiFontsCacheManager::Save(std::wstring_view language, uint32_t dpi, cons
 		return;
 	}
 
-	if (!CreateDirectory(CommonSharedConstants::CACHE_DIR, nullptr)
-			&& GetLastError() != ERROR_ALREADY_EXISTS) {
+	const std::wstring cacheDir = Win32Helper::GetCacheDir();
+	if (!Win32Helper::CreateDir(cacheDir, true)) {
 		Logger::Get().Win32Error("创建 cache 文件夹失败");
 		return;
 	}

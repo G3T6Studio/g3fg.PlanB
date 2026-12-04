@@ -94,6 +94,14 @@ struct Win32Helper {
 		size_t& size
 	) noexcept;
 
+	static void SetCacheDir(std::wstring_view path) noexcept;
+
+	static std::wstring GetCacheDir() noexcept;
+
+	static void SetScreenshotsDir(std::wstring_view path) noexcept;
+
+	static std::wstring GetScreenshotsDir() noexcept;
+
 	static bool ReadFile(const wchar_t* fileName, std::vector<uint8_t>& result) noexcept;
 
 	static bool WriteFile(const wchar_t* fileName, std::span<uint8_t> buffer) noexcept;

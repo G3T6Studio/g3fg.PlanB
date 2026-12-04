@@ -763,6 +763,11 @@ void ScalingWindow::Start(HWND hwndSrc, ScalingOptions&& options) noexcept {
 	assert(options.cursorScaling >= 0);
 	assert(!options.autoHideCursorDelay.has_value() || *options.autoHideCursorDelay > 0);
 	assert(options.initialWindowedScaleFactor >= 0);
+	if (options.screenshotsDir.empty()) {
+		if (std::wstring defaultScreenshotsDir = Win32Helper::GetScreenshotsDir(); !defaultScreenshotsDir.empty()) {
+			options.screenshotsDir = std::move(defaultScreenshotsDir);
+		}
+	}
 	assert(!options.screenshotsDir.empty());
 	assert(options.showToast && options.showError && options.save);
 
