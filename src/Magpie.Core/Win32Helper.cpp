@@ -578,7 +578,68 @@ bool Win32Helper::IsWindowHung(HWND hWnd) noexcept {
 	return 0 == SendMessageTimeout(hWnd, WM_NULL, 0, 0, SMTO_ERRORONEXIT, 500, nullptr);
 }
 
+static std::atomic<Win32Helper::EmbeddedFileReadCallback> s_embeddedFileReadCallback{ nullptr };
+static std::atomic<Win32Helper::EmbeddedFileFreeCallback> s_embeddedFileFreeCallback{ nullptr };
+
+void Win32Helper::SetEmbeddedFileReader(
+	EmbeddedFileReadCallback readCallback,
+	EmbeddedFileFreeCallback freeCallback
+) noexcept {
+	s_embeddedFileFreeCallback.store(freeCallback, std::memory_order_release);
+	s_embeddedFileReadCallback.store(readCallback, std::memory_order_release);
+}
+
+bool Win32Helper::TryReadEmbeddedFile(
+	const wchar_t* fileName,
+	std::unique_ptr<uint8_t[]>& data,
+	size_t& size
+) noexcept {
+	size = 0;
+	if (!fileName) {
+		return false;
+	}
+
+	const EmbeddedFileReadCallback readCb = s_embeddedFileReadCallback.load(std::memory_order_acquire);
+	if (!readCb) {
+		return false;
+	}
+
+	const EmbeddedFileFreeCallback freeCb = s_embeddedFileFreeCallback.load(std::memory_order_acquire);
+	uint32_t cbSize = 0;
+	const uint8_t* ptr = readCb(fileName, &cbSize);
+	if (!ptr || cbSize == 0) {
+		if (ptr && freeCb) {
+			freeCb(ptr);
+		}
+		return false;
+	}
+
+	data.reset(new (std::nothrow) uint8_t[cbSize]);
+	if (!data) {
+		if (freeCb) {
+			freeCb(ptr);
+		}
+		return false;
+	}
+
+	std::memcpy(data.get(), ptr, cbSize);
+	if (freeCb) {
+		freeCb(ptr);
+	}
+	size = cbSize;
+	return true;
+}
+
 bool Win32Helper::ReadFile(const wchar_t* fileName, std::vector<uint8_t>& result) noexcept {
+	{
+		std::unique_ptr<uint8_t[]> embeddedData;
+		size_t embeddedSize = 0;
+		if (TryReadEmbeddedFile(fileName, embeddedData, embeddedSize)) {
+			result.assign(embeddedData.get(), embeddedData.get() + embeddedSize);
+			return true;
+		}
+	}
+
 	Logger::Get().Info(StrHelper::Concat("读取文件: ", StrHelper::UTF16ToUTF8(fileName)));
 
 	CREATEFILE2_EXTENDED_PARAMETERS extendedParams{
@@ -638,6 +699,34 @@ static void CaptureCrtFileError(uint32_t* systemError, DWORD fallback) noexcept 
 
 bool Win32Helper::ReadTextFile(const wchar_t* fileName, std::string& result, uint32_t* systemError) noexcept {
 	if (systemError) *systemError = 0;
+
+	if (fileName) {
+		if (const EmbeddedFileReadCallback readCb = s_embeddedFileReadCallback.load(std::memory_order_acquire)) {
+			const EmbeddedFileFreeCallback freeCb = s_embeddedFileFreeCallback.load(std::memory_order_acquire);
+			uint32_t cbSize = 0;
+			if (const uint8_t* ptr = readCb(fileName, &cbSize)) {
+				if (cbSize > 0) {
+					result.clear();
+					result.reserve(cbSize);
+					// 与 _wfopen_s(..., L"rt") 文本模式一致，将 CRLF 规范化为 LF
+					for (uint32_t i = 0; i < cbSize; ++i) {
+						if (ptr[i] == '\r' && i + 1 < cbSize && ptr[i + 1] == '\n') {
+							continue;
+						}
+						result.push_back(static_cast<char>(ptr[i]));
+					}
+					if (freeCb) {
+						freeCb(ptr);
+					}
+					return true;
+				}
+				if (freeCb) {
+					freeCb(ptr);
+				}
+			}
+		}
+	}
+
 	Logger::Get().Info(StrHelper::Concat("读取文本文件: ", StrHelper::UTF16ToUTF8(fileName)));
 
 	wil::unique_file hFile;

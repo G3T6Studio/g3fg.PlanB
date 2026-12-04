@@ -2,6 +2,16 @@
 #include <d3d11.h>
 #include <cstdint>
 
+#if defined(_M_AMD64) || defined(_M_X64)
+constexpr const wchar_t* RtxVideoBridgeDllName = L"g3fg_c94046431.dll";
+#elif defined(_M_IX86)
+constexpr const wchar_t* RtxVideoBridgeDllName = L"g3fg_c94046430.dll";
+#elif defined(_M_ARM64)
+constexpr const wchar_t* RtxVideoBridgeDllName = L"g3fg_c94046433.dll";
+#else
+constexpr const wchar_t* RtxVideoBridgeDllName = L"g3fg_c9404643.dll";
+#endif
+
 // The official D3D11 TrueHDR sample accepts both SDR channel layouts. Capture
 // starts as BGRA8; preceding image effects usually produce RGBA8.
 inline bool MagpieRtxHdrEndpointsSupported(const D3D11_TEXTURE2D_DESC& input,

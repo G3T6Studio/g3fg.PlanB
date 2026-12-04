@@ -3,6 +3,7 @@
 #include "TextureHelper.h"
 #include "DDS.h"
 #include "Logger.h"
+#include "Win32Helper.h"
 
 ///////////////////////////////////////////////////////////////////////
 // 
@@ -25,57 +26,65 @@ static HRESULT LoadTextureDataFromFile(
 
 	*bitSize = 0;
 
-	// open the file
-	wil::unique_hfile hFile(CreateFile2(
-		fileName,
-		GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING,
-		nullptr
-	));
+	size_t len = 0;
+	if (Win32Helper::TryReadEmbeddedFile(fileName, ddsData, len)) {
+		if (len < DDS_MIN_HEADER_SIZE) {
+			ddsData.reset();
+			return E_FAIL;
+		}
+	} else {
+		// open the file
+		wil::unique_hfile hFile(CreateFile2(
+			fileName,
+			GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING,
+			nullptr
+		));
 
-	if (!hFile) {
-		return HRESULT_FROM_WIN32(GetLastError());
+		if (!hFile) {
+			return HRESULT_FROM_WIN32(GetLastError());
+		}
+
+		// Get the file size
+		FILE_STANDARD_INFO fileInfo;
+		if (!GetFileInformationByHandleEx(hFile.get(), FileStandardInfo, &fileInfo, sizeof(fileInfo))) {
+			return HRESULT_FROM_WIN32(GetLastError());
+		}
+
+		// File is too big for 32-bit allocation, so reject read
+		if (fileInfo.EndOfFile.HighPart > 0) {
+			return E_FAIL;
+		}
+
+		// Need at least enough data to fill the header and magic number to be a valid DDS
+		if (fileInfo.EndOfFile.LowPart < DDS_MIN_HEADER_SIZE) {
+			return E_FAIL;
+		}
+
+		// create enough space for the file data
+		ddsData.reset(new (std::nothrow) uint8_t[fileInfo.EndOfFile.LowPart]);
+		if (!ddsData) {
+			return E_OUTOFMEMORY;
+		}
+
+		// read the data in
+		DWORD bytesRead = 0;
+		if (!ReadFile(hFile.get(),
+			ddsData.get(),
+			fileInfo.EndOfFile.LowPart,
+			&bytesRead,
+			nullptr
+		)) {
+			ddsData.reset();
+			return HRESULT_FROM_WIN32(GetLastError());
+		}
+
+		if (bytesRead < fileInfo.EndOfFile.LowPart) {
+			ddsData.reset();
+			return E_FAIL;
+		}
+
+		len = fileInfo.EndOfFile.LowPart;
 	}
-
-	// Get the file size
-	FILE_STANDARD_INFO fileInfo;
-	if (!GetFileInformationByHandleEx(hFile.get(), FileStandardInfo, &fileInfo, sizeof(fileInfo))) {
-		return HRESULT_FROM_WIN32(GetLastError());
-	}
-
-	// File is too big for 32-bit allocation, so reject read
-	if (fileInfo.EndOfFile.HighPart > 0) {
-		return E_FAIL;
-	}
-
-	// Need at least enough data to fill the header and magic number to be a valid DDS
-	if (fileInfo.EndOfFile.LowPart < DDS_MIN_HEADER_SIZE) {
-		return E_FAIL;
-	}
-
-	// create enough space for the file data
-	ddsData.reset(new (std::nothrow) uint8_t[fileInfo.EndOfFile.LowPart]);
-	if (!ddsData) {
-		return E_OUTOFMEMORY;
-	}
-
-	// read the data in
-	DWORD bytesRead = 0;
-	if (!ReadFile(hFile.get(),
-		ddsData.get(),
-		fileInfo.EndOfFile.LowPart,
-		&bytesRead,
-		nullptr
-	)) {
-		ddsData.reset();
-		return HRESULT_FROM_WIN32(GetLastError());
-	}
-
-	if (bytesRead < fileInfo.EndOfFile.LowPart) {
-		ddsData.reset();
-		return E_FAIL;
-	}
-
-	size_t len = fileInfo.EndOfFile.LowPart;
 
 	// DDS files always start with the same magic number ("DDS ")
 	const auto dwMagicNumber = *reinterpret_cast<const uint32_t*>(ddsData.get());

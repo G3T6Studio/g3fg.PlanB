@@ -80,6 +80,20 @@ struct Win32Helper {
 
 	static bool IsWindowHung(HWND hWnd) noexcept;
 
+	using EmbeddedFileReadCallback = const uint8_t* (__cdecl*)(const wchar_t* path, uint32_t* outSize);
+	using EmbeddedFileFreeCallback = void(__cdecl*)(const uint8_t* data);
+
+	static void SetEmbeddedFileReader(
+		EmbeddedFileReadCallback readCallback,
+		EmbeddedFileFreeCallback freeCallback = nullptr
+	) noexcept;
+
+	static bool TryReadEmbeddedFile(
+		const wchar_t* fileName,
+		std::unique_ptr<uint8_t[]>& data,
+		size_t& size
+	) noexcept;
+
 	static bool ReadFile(const wchar_t* fileName, std::vector<uint8_t>& result) noexcept;
 
 	static bool WriteFile(const wchar_t* fileName, std::span<uint8_t> buffer) noexcept;

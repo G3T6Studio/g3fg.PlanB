@@ -29,16 +29,7 @@ bool RTXVideoHdr::Initialize(DeviceResources& resources, ID3D11Texture2D* input,
 	if (!Resize(resources, input, output)) return false;
 	if (!ApplyLiveParameters(option, {})) return false;
 	const auto directory = Win32Helper::GetExePath().parent_path();
-#if defined(_M_AMD64) || defined(_M_X64)
-	constexpr const wchar_t* rtxVideoDll = L"g3t6_c94046431.dll";
-#elif defined(_M_IX86)
-	constexpr const wchar_t* rtxVideoDll = L"g3t6_c94046430.dll";
-#elif defined(_M_ARM64)
-	constexpr const wchar_t* rtxVideoDll = L"g3t6_c94046433.dll";
-#else
-	constexpr const wchar_t* rtxVideoDll = L"g3t6_c9404643.dll";
-#endif
-	_module.reset(LoadLibraryExW((directory / rtxVideoDll).c_str(), nullptr,
+	_module.reset(LoadLibraryExW((directory / RtxVideoBridgeDllName).c_str(), nullptr,
 		LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS));
 	if (!_module) { Logger::Get().Win32Error("Load RTX Video HDR bridge failed"); return false; }
 	const auto create = reinterpret_cast<RtxHdrCreateFn>(GetProcAddress(_module.get(), "MagpieRtxHdrCreate"));
