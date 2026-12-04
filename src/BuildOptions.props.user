@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <!-- NVIDIA DLSS SR + DLSS Frame Generation (sm86 + NVAPI Reflex) + DLSSNR -->
+    <EnableDLSSSR>true</EnableDLSSSR>
+    <EnableDLSSFrameGeneration>true</EnableDLSSFrameGeneration>
+    <EnableDLSSNR>true</EnableDLSSNR>
+    <DLSSSdkDir>$(MSBuildThisFileDirectory)..\..\dependencies\DLSS-main</DLSSSdkDir>
+    <DlssgSm86RuntimeDir>$(MSBuildThisFileDirectory)..\..\dependencies\dlssg-sm86</DlssgSm86RuntimeDir>
+    <NvapiSdkDir>$(MSBuildThisFileDirectory)..\..\dependencies\nvapi-sdk</NvapiSdkDir>
+    <DLSSNRRuntimeDir>$(MSBuildThisFileDirectory)..\..\dependencies\dlssnr-runtime</DLSSNRRuntimeDir>
+
+    <!-- NVIDIA Optical Flow 5.0 (nvofapi64.dll loaded from NVIDIA driver) -->
+    <EnableNvidiaOpticalFlow>true</EnableNvidiaOpticalFlow>
+    <NvidiaOpticalFlowSdkDir>$(MSBuildThisFileDirectory)..\..\dependencies\NvidiaOF5</NvidiaOpticalFlowSdkDir>
+
+    <!-- AMD FSR 2.2 DX11 -->
+    <EnableFSR2ZeroMV>true</EnableFSR2ZeroMV>
+    <FSR2SdkDir>$(MSBuildThisFileDirectory)..\..\dependencies\FSR2-DX11-source</FSR2SdkDir>
+    <FSR2RuntimeDir>$(MSBuildThisFileDirectory)..\..\dependencies\FSR2-DX11-runtime</FSR2RuntimeDir>
+
+    <!-- AMD FSR 3.1 / FSR 4 + FSR3 Frame Generation + AMD Optical Flow -->
+    <EnableFSR3ZeroMV>true</EnableFSR3ZeroMV>
+    <EnableFSR3FrameGeneration>true</EnableFSR3FrameGeneration>
+    <EnableAmdOpticalFlow>true</EnableAmdOpticalFlow>
+    <FSR3SdkDir>$(MSBuildThisFileDirectory)..\..\dependencies\FSR-SDK-v2.3.0</FSR3SdkDir>
+
+    <!-- Intel XeSS SR + XeSS Frame Generation -->
+    <EnableXeSSZeroMV>true</EnableXeSSZeroMV>
+    <EnableXeSSFrameGeneration>true</EnableXeSSFrameGeneration>
+    <XeSSSdkDir>$(MSBuildThisFileDirectory)..\..\dependencies\XeSS-SDK-3.0.1</XeSSSdkDir>
+
+    <!-- NVIDIA RTX Video SDK 1.1.0 (TrueHDR) -->
+    <RtxVideoSdkDir>$(MSBuildThisFileDirectory)..\..\dependencies\RTX-Video-SDK-1.1.0</RtxVideoSdkDir>
+  </PropertyGroup>
+</Project>
